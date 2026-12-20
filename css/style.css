@@ -109,6 +109,9 @@ table.recap td { padding: 2px 6px; background: transparent !important; }
 .tl-row { display: flex; align-items: center; min-height: 26px; border-bottom: 1px solid #222; }
 .tl-name { width: 150px; flex: none; font-weight: 600; font-size: 13px; }
 .tl-track { position: relative; flex: 1; height: 24px; }
+.tl-row.boss { background: #1d1416; }
+.tl-row.boss .tl-name { color: var(--bad); }
+.tl-row.boss + .tl-row:not(.boss) { border-top: 2px solid var(--line); }
 .tl-axis { height: 18px; border-bottom: 1px solid var(--line); }
 .tick { position: absolute; top: 0; transform: translateX(-50%); font-size: 11px; color: var(--dim); }
 .mark { position: absolute; top: 1px; transform: translateX(-50%); }

@@ -182,6 +182,7 @@ async function runAnalysis() {
       ['deaths', 'Deaths', 'Friendlies'],
       ['interrupts', 'Interrupts', 'Friendlies'],
       ['dispels', 'Dispels', 'Friendlies'],
+      ['enemyCasts', 'Casts', 'Enemies'],
     ];
     const ev = {};
     for (let i = 0; i < steps.length; i++) {
@@ -450,11 +451,21 @@ function renderTimeline(r) {
       : `<span class="mark" style="left:${pos(e.t)}" title="${esc(`${e.info.name} at ${fmtTime(e.t)}`)}">${icon(e.info)}</span>`).join('');
     return `<div class="tl-row"><div class="tl-name">${pname(p)}</div><div class="tl-track">${marks}</div></div>`;
   }).join('');
+  const byBoss = new Map();
+  for (const e of r.bossTimeline.filter(x => x.f.id === f.id)) {
+    if (!byBoss.has(e.boss.id)) byBoss.set(e.boss.id, { boss: e.boss, list: [] });
+    byBoss.get(e.boss.id).list.push(e);
+  }
+  const bossRows = [...byBoss.values()].map(b => {
+    const marks = b.list.map(e =>
+      `<span class="mark" style="left:${pos(e.t)}" title="${esc(`${b.boss.name}: ${e.info.name} at ${fmtTime(e.t)}`)}">${icon(e.info)}</span>`).join('');
+    return `<div class="tl-row boss"><div class="tl-name">${esc(b.boss.name)}</div><div class="tl-track">${marks}</div></div>`;
+  }).join('');
   const opts = fights.map(x => `<option value="${x.id}" ${x.id === f.id ? 'selected' : ''}>${esc(x.name)}${x.encounterID > 0 ? (x.kill ? ' (kill)' : ' (wipe)') : ''} ${fmtTime(dur(x))}</option>`).join('');
   return `<div class="row"><select data-tl="1">${opts}</select>
-    <span class="dim">Consumables, ability and item cooldowns from the tracked lists, plus deaths (X). Hover for details.</span></div>
+    <span class="dim">Boss casts on top, then consumables, ability and item cooldowns from the tracked lists, plus deaths (X). Hover for details.</span></div>
     <div class="tl"><div class="tl-row"><div class="tl-name"></div><div class="tl-track tl-axis">${ticks.join('')}</div></div>
-    ${rows || '<p class="dim">Nothing tracked was used in this fight.</p>'}</div>`;
+    ${bossRows}${rows || '<p class="dim">Nothing tracked was used in this fight.</p>'}</div>`;
 }
 
 function renderDiscover(r) {

@@ -187,6 +187,15 @@ export function analyze(meta, fights, ev, cfg, extra) {
     bossByFight.set(f.id, set);
   }
   const bossFights = fights.filter(f => bossByFight.get(f.id).size > 0);
+
+  // Boss casts, for the timeline.
+  const bossTimeline = [];
+  for (const e of ev.enemyCasts || []) {
+    if (e.type !== 'cast') continue;
+    const f = fightById.get(e.fight);
+    if (!f || !bossByFight.get(f.id).has(e.sourceID)) continue;
+    bossTimeline.push({ f, boss: actors.get(e.sourceID), info: info(e.abilityGameID), t: e.timestamp - f.startTime });
+  }
   const raidBossFights = bossFights.filter(f => !isDungeon(f));
   const dstate = new Map();
   const dApply = new Map();
@@ -422,7 +431,7 @@ export function analyze(meta, fights, ev, cfg, extra) {
   return {
     players, pFights, fights, bossFights, raidBossFights, casts, buffs, castSeen, buffSeen, groups,
     debuffs: { tracked, others, missing, all: debuffRows },
-    deaths, avoid, avoidCols, kicks, dispels, overview, healers, gear, timeline,
+    deaths, avoid, avoidCols, kicks, dispels, overview, healers, gear, timeline, bossTimeline,
     hasTables: !!(tables.dd || tables.hl || tables.dt),
   };
 }
