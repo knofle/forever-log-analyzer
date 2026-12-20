@@ -91,6 +91,52 @@ export async function fetchEvents(host, code, fights, dataType, hostilityType, f
   return out;
 }
 
+const span = fights => ({
+  fights: fights.map(f => f.id),
+  start: Math.min(...fights.map(f => f.startTime)),
+  end: Math.max(...fights.map(f => f.endTime)),
+});
+const parseTable = t => {
+  if (typeof t === 'string') t = JSON.parse(t);
+  return (t && t.data && t.data.entries) || (t && t.entries) || [];
+};
+
+const SUMMARY_Q = `query($code:String!,$fights:[Int],$start:Float,$end:Float){reportData{report(code:$code){
+  dd: table(fightIDs:$fights,startTime:$start,endTime:$end,dataType:DamageDone)
+  hl: table(fightIDs:$fights,startTime:$start,endTime:$end,dataType:Healing)
+  dt: table(fightIDs:$fights,startTime:$start,endTime:$end,dataType:DamageTaken)
+}}}`;
+
+// Per-player damage done, healing and damage taken summaries (also carry gear and top abilities).
+export async function fetchSummaryTables(host, code, fights) {
+  const d = await gql(host, SUMMARY_Q, { code, ...span(fights) });
+  const r = d && d.reportData && d.reportData.report;
+  return { dd: parseTable(r && r.dd), hl: parseTable(r && r.hl), dt: parseTable(r && r.dt) };
+}
+
+// Damage taken and heals received in the seconds before each death.
+// deaths: [{fight, pid, timestamp}]. Returns Map "fight|pid|timestamp" -> events.
+export async function fetchDeathRecaps(host, code, deaths, windowMs, onProgress) {
+  const out = new Map();
+  const CHUNK = 10;
+  for (let i = 0; i < deaths.length; i += CHUNK) {
+    const part = deaths.slice(i, i + CHUNK);
+    const fields = part.map((x, j) => {
+      const s = x.timestamp - windowMs, e = x.timestamp + 1;
+      return `d${j}: events(fightIDs:[${x.fight}],startTime:${s},endTime:${e},dataType:DamageTaken,sourceID:${x.pid},limit:500){data}
+        h${j}: events(fightIDs:[${x.fight}],startTime:${s},endTime:${e},dataType:Healing,targetID:${x.pid},limit:500){data}`;
+    }).join('\n');
+    const d = await gql(host, `query($code:String!){reportData{report(code:$code){${fields}}}}`, { code });
+    const r = (d && d.reportData && d.reportData.report) || {};
+    part.forEach((x, j) => {
+      const list = [...((r['d' + j] && r['d' + j].data) || []), ...((r['h' + j] && r['h' + j].data) || [])];
+      out.set(`${x.fight}|${x.pid}|${x.timestamp}`, list);
+    });
+    if (onProgress) onProgress(Math.min(deaths.length, i + CHUNK), deaths.length);
+  }
+  return out;
+}
+
 const DMG_TABLE_Q = `query($code:String!,$fights:[Int],$start:Float,$end:Float){reportData{report(code:$code){
   table(fightIDs:$fights,startTime:$start,endTime:$end,dataType:DamageTaken,hostilityType:Friendlies,viewBy:Ability)
 }}}`;

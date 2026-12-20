@@ -1,6 +1,9 @@
 import * as auth from './auth.js';
-import { AuthError, checkToken, parseReportInput, fetchReport, fetchEvents, fetchDamageTakenByAbility } from './wcl.js';
-import { analyze, makeMatcher, dur } from './analyze.js';
+import {
+  AuthError, checkToken, parseReportInput, fetchReport, fetchEvents, fetchDamageTakenByAbility,
+  fetchSummaryTables, fetchDeathRecaps,
+} from './wcl.js';
+import { analyze, makeMatcher, dur, isDungeon, SLOT_NAMES } from './analyze.js';
 
 const ICON_BASE = 'https://assets.rpglogs.com/img/warcraft/abilities/';
 const CLASS_COLORS = {
@@ -17,12 +20,15 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => (
 const st = {
   base: null, cfg: null, host: null, code: null, meta: null,
   selected: new Set(), fightsKey: '', ev: null, dmgTable: null, result: null,
-  tab: 'grid', avoidKey: '',
+  tab: 'overview', avoidKey: '', tables: null, recaps: null, tlFight: null,
 };
 
 // ---------- config ----------
 function trackingFrom(c) {
-  return { groups: c.groups || [], debuffs: c.debuffs || [], avoidable: c.avoidable || [] };
+  return {
+    groups: c.groups || [], debuffs: c.debuffs || [], avoidable: c.avoidable || [],
+    merge: c.merge || (st.base && st.base.merge) || {},
+  };
 }
 function loadCfg() {
   try { const o = JSON.parse(localStorage.getItem(CFG_KEY)); if (o) return trackingFrom(o); } catch (e) { /* ignore */ }
@@ -189,6 +195,19 @@ async function runAnalysis() {
     await fetchAvoid(fights);
     setStatus('Fetching damage taken summary...');
     try { st.dmgTable = await fetchDamageTakenByAbility(st.host, st.code, fights); } catch (e) { console.warn(e); st.dmgTable = null; }
+    setStatus('Fetching damage, healing and gear summaries...');
+    try { st.tables = await fetchSummaryTables(st.host, st.code, fights); } catch (e) { console.warn(e); st.tables = null; }
+    const players = new Set(fights.flatMap(f => f.friendlyPlayers || []));
+    const deaths = ev.deaths
+      .filter(e => e.type === 'death' && players.has(e.targetID))
+      .map(e => ({ fight: e.fight, pid: e.targetID, timestamp: e.timestamp }));
+    st.recaps = null;
+    if (deaths.length) {
+      try {
+        st.recaps = await fetchDeathRecaps(st.host, st.code, deaths, 10000,
+          (n, all) => setStatus(`Fetching death recaps... ${n}/${all}`));
+      } catch (e) { console.warn(e); }
+    }
     setStatus('');
     recompute();
     writeHash();
@@ -201,7 +220,7 @@ async function runAnalysis() {
 
 function recompute() {
   if (!st.ev) return;
-  st.result = analyze(st.meta, analyzedFights(), st.ev, st.cfg);
+  st.result = analyze(st.meta, analyzedFights(), st.ev, st.cfg, { tables: st.tables, recaps: st.recaps });
   $('#results').classList.remove('hidden');
   renderTab();
 }
@@ -210,7 +229,10 @@ function recompute() {
 function renderTab() {
   for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('active', b.dataset.tab === st.tab);
   const r = st.result;
-  const fn = { grid: renderGrid, debuffs: renderDebuffs, deaths: renderDeaths, avoid: renderAvoid, kicks: renderKicks, discover: renderDiscover }[st.tab];
+  const fn = {
+    overview: renderOverview, grid: renderGrid, debuffs: renderDebuffs, deaths: renderDeaths, avoid: renderAvoid,
+    kicks: renderKicks, healers: renderHealers, gear: renderGear, timeline: renderTimeline, discover: renderDiscover,
+  }[st.tab];
   $('#tab-content').innerHTML = fn(r);
 }
 
@@ -245,15 +267,28 @@ function renderGrid(r) {
 function renderDebuffs(r) {
   if (!r.bossFights.length) return '<p class="dim">No boss fights in the analyzed set, so there is no boss debuff uptime.</p>';
   const d = r.debuffs;
-  const hdr = `<tr><th>Debuff</th><th>Overall</th>${r.bossFights.map(f =>
-    `<th title="${esc(f.name)}">${esc(short(f.name))}${f.kill ? '' : ' <span class="dim">(wipe)</span>'}</th>`).join('')}<th>Applied / refreshed by</th></tr>`;
-  const row = x => `<tr><td class="aname">${icon(x.info)}${esc(x.info.name)}</td><td>${pctCell(x.overall)}</td>${
-    r.bossFights.map(f => `<td>${pctCell((x.perFight.get(f.id) || 0) / dur(f))}</td>`).join('')
+  const fightHead = f => `<th title="${esc(f.name)}">${esc(short(f.name))}${
+    isDungeon(f) ? ' <span class="dim">(dungeon)</span>' : f.kill ? '' : ' <span class="dim">(wipe)</span>'}</th>`;
+  const hdr = `<tr><th>Debuff</th><th>Raid bosses</th>${r.bossFights.map(fightHead).join('')}<th>Applied / refreshed by</th></tr>`;
+  const row = x => `<tr><td class="aname">${icon(x.info)}${esc(x.info.name)}</td><td>${x.overall == null ? '<span class="dim">-</span>' : pctCell(x.overall)}</td>${
+    r.bossFights.map(f => `<td class="${isDungeon(f) ? 'dimcell' : ''}">${pctCell((x.perFight.get(f.id) || 0) / dur(f))}</td>`).join('')
   }<td class="appl">${x.appliers.slice(0, 6).map(a => `${pname(a.p)} <span class="dim">${a.n}</span>`).join(', ')}</td></tr>`;
-  let html = `<p class="dim">Uptime on the boss, as a share of each fight. Applier counts include refreshes.</p>`;
+  const timingRow = x => `<tr><td class="aname">${icon(x.info)}${esc(x.info.name)}</td>${r.bossFights.map(f => {
+    const t = x.timing.get(f.id);
+    if (!t || t.first == null) return '<td><span class="bad">never</span></td>';
+    const first = `<span class="${t.first <= 15000 ? 'good' : t.first <= 45000 ? 'mid' : 'bad'}">${fmtTime(t.first)}</span>`;
+    const stacks = t.maxStack > 1 ? ` <span class="dim">| ${t.maxStack} stacks at ${fmtTime(t.maxAt)}</span>` : '';
+    return `<td>${first}${stacks}</td>`;
+  }).join('')}</tr>`;
+  let html = `<p class="dim">Uptime on the boss, as a share of each fight. "Raid bosses" averages raid boss fights only;
+    whole-dungeon runs are shown but left out of it. Applier counts include refreshes.</p>`;
   html += d.tracked.length
     ? `<div class="scroll"><table class="zebra">${hdr}${d.tracked.map(row).join('')}</table></div>`
     : '<p class="dim">None of the tracked debuffs were seen on bosses.</p>';
+  if (d.tracked.length) {
+    html += `<h3>Timing</h3><p class="dim">Time into the fight of the first application, and when the highest stack count was reached.</p>
+      <div class="scroll"><table class="zebra"><tr><th>Debuff</th>${r.bossFights.map(fightHead).join('')}</tr>${d.tracked.map(timingRow).join('')}</table></div>`;
+  }
   if (d.missing.length) html += `<p class="dim">Tracked but not seen: ${d.missing.map(esc).join(', ')}</p>`;
   if (d.others.length) {
     html += `<details><summary>Other player debuffs on bosses (${d.others.length})</summary>
@@ -275,10 +310,25 @@ function renderDeaths(r) {
     return `<tr class="${first ? 'first' : ''}"><td>${esc(x.f.name)}${x.f.encounterID > 0 && !x.f.kill ? ' <span class="dim">(wipe)</span>' : ''}</td>
       <td>${fmtTime(x.t)}</td><td>${pname(x.p)}</td>
       <td class="aname">${x.ability ? icon(x.ability) + esc(x.ability.name) : '<span class="dim">unknown</span>'}</td>
-      <td>${esc(x.killer)}</td></tr>`;
+      <td>${esc(x.killer)}</td><td>${recap(x)}</td></tr>`;
   }).join('');
-  return `<div class="chips">${chips}</div><p class="dim">Bold row = first death of that pull.</p>
-    <div class="scroll"><table class="zebra"><tr><th>Fight</th><th>Time</th><th>Player</th><th>Killing blow</th><th>Killer</th></tr>${rows}</table></div>`;
+  return `<div class="chips">${chips}</div><p class="dim">Bold row = first death of that pull. Open "Last 10s" to see the hits and heals leading up to it.</p>
+    <div class="scroll"><table class="zebra"><tr><th>Fight</th><th>Time</th><th>Player</th><th>Killing blow</th><th>Killer</th><th>Recap</th></tr>${rows}</table></div>`;
+}
+
+function recap(x) {
+  if (!x.recap) return '<span class="dim">-</span>';
+  if (!x.recap.length) return '<span class="dim">nothing logged</span>';
+  const line = e => {
+    const sec = (e.dt / 1000).toFixed(1);
+    if (e.kind === 'dmg') {
+      const extra = [e.absorbed ? `${fmtNum(e.absorbed)} absorbed` : '', e.overkill ? `<b>${fmtNum(e.overkill)} overkill</b>` : ''].filter(Boolean).join(', ');
+      return `<tr><td class="dim">${sec}s</td><td class="bad">-${fmtNum(e.amount)}</td><td class="aname">${icon(e.ability)}${esc(e.ability.name)}</td><td class="dim">${esc(e.source)}</td><td class="dim">${extra}</td></tr>`;
+    }
+    const amt = e.kind === 'absorb' ? `${fmtNum(e.amount)} shield` : `+${fmtNum(e.amount)}`;
+    return `<tr><td class="dim">${sec}s</td><td class="good">${amt}</td><td class="aname">${icon(e.ability)}${esc(e.ability.name)}</td><td class="dim">${esc(e.source)}</td><td class="dim">${e.overheal ? fmtNum(e.overheal) + ' overheal' : ''}</td></tr>`;
+  };
+  return `<details><summary>Last 10s (${x.recap.length})</summary><table class="recap">${x.recap.map(line).join('')}</table></details>`;
 }
 
 function renderAvoid(r) {
@@ -313,6 +363,98 @@ function renderKicks(r) {
     : `<p class="dim">None.</p>`;
   return `<h3>Interrupts</h3>${table(r.kicks, 'Interrupts', 'Spells interrupted')}
     <h3>Dispels, decurses and purges</h3>${table(r.dispels, 'Removed', 'What was removed')}`;
+}
+
+const noTables = '<p class="dim">The damage/healing summary could not be loaded for these fights.</p>';
+
+function sortHead(cols, key) {
+  return `<tr>${cols.map(([k, label]) => k
+    ? `<th class="sortable${key === k ? ' sorted' : ''}" data-sort="${k}">${label}</th>`
+    : `<th>${label}</th>`).join('')}</tr>`;
+}
+
+function renderOverview(r) {
+  if (!r.hasTables) return noTables;
+  const key = st.ovSort || 'dps';
+  const rows = [...r.overview].sort((a, b) => key === 'name' ? a.p.name.localeCompare(b.p.name) : (b[key] || 0) - (a[key] || 0));
+  const activeCell = (o) => {
+    if (!o.dmg && !o.heal) return '<span class="dim">-</span>';
+    return pctCell(o.active);
+  };
+  const body = rows.map(o => `<tr><td>${pname(o.p)}</td><td>${o.ilvl ? Math.round(o.ilvl) : ''}</td>
+    <td>${o.dps ? Math.round(o.dps) : ''}</td><td class="dim">${o.dmg ? fmtNum(o.dmg) : ''}</td>
+    <td>${o.hps >= 1 ? Math.round(o.hps) : ''}</td><td class="dim">${o.heal >= 1 ? fmtNum(o.heal) : ''}</td>
+    <td>${activeCell(o)}</td><td>${fmtNum(o.taken)}</td>
+    <td>${o.deaths ? `<span class="bad">${o.deaths}</span>` : ''}</td><td>${o.consumables || ''}</td></tr>`).join('');
+  return `<p class="dim">Over all analyzed fights. Active time = share of the player's fight time spent casting or attacking (always be casting). Click a heading to sort.</p>
+    <div class="scroll"><table class="zebra">${sortHead([
+      ['name', 'Player'], ['ilvl', 'ilvl'], ['dps', 'DPS'], ['dmg', 'Damage'], ['hps', 'HPS'], ['heal', 'Healing'],
+      ['active', 'Active'], ['taken', 'Taken'], ['deaths', 'Deaths'], ['consumables', 'Consumables'],
+    ], key)}${body}</table></div>`;
+}
+
+function renderHealers(r) {
+  if (!r.hasTables) return noTables;
+  if (!r.healers.length) return '<p class="dim">No healers found in these fights.</p>';
+  const body = r.healers.map(h => `<tr><td>${pname(h.p)}</td><td>${Math.round(h.hps)}</td><td class="dim">${fmtNum(h.heal)}</td>
+    <td><span class="${h.overheal <= 0.3 ? 'good' : h.overheal <= 0.5 ? 'mid' : 'bad'}">${pct(h.overheal)}</span></td>
+    <td>${pctCell(h.active)}</td><td>${h.mana || ''}</td><td>${h.dispels || ''}</td>
+    <td class="appl">${h.spells.map(s => `<span class="spell">${icon(s)}${esc(s.name)} <span class="dim">${pct(s.total / Math.max(1, h.heal))}</span></span>`).join(' ')}</td></tr>`).join('');
+  return `<p class="dim">Players whose healing beat their damage. Mana consumables = mana potions and runes. Top spells are Warcraft Logs' top 5 per healer.</p>
+    <div class="scroll"><table class="zebra"><tr><th>Healer</th><th>HPS</th><th>Healing</th><th>Overheal</th><th>Active</th><th>Mana consumables</th><th>Dispels</th><th>Top spells</th></tr>${body}</table></div>`;
+}
+
+function renderGear(r) {
+  if (!r.hasTables) return noTables;
+  const list = r.gear.filter(g => g.hasGear);
+  if (!list.length) return '<p class="dim">No gear info in this log (needs advanced combat logging).</p>';
+  const issues = g => g.missingEnchants.length + g.empty.length + (g.temp.length ? 0 : 1);
+  const body = [...list].sort((a, b) => issues(b) - issues(a) || a.p.name.localeCompare(b.p.name)).map(g => {
+    const items = g.items.filter(i => i.id).map(i => {
+      const t = [`${SLOT_NAMES[i.slot] || 'Slot ' + i.slot}: ${i.name || 'Item ' + i.id} (${i.itemLevel})`];
+      if (i.permanentEnchantName || i.permanentEnchant) t.push('Enchant: ' + (i.permanentEnchantName || i.permanentEnchant));
+      if (i.temporaryEnchantName || i.temporaryEnchant) t.push('Temp: ' + (i.temporaryEnchantName || i.temporaryEnchant));
+      const miss = g.missingEnchants.includes(i.slot);
+      return `<img class="ic gear q${i.quality}${miss ? ' miss' : ''}" src="${ICON_BASE}${esc(i.icon)}" title="${esc(t.join('\n'))}" alt="" loading="lazy">`;
+    }).join('');
+    const slots = s => s.map(x => SLOT_NAMES[x]).join(', ');
+    return `<tr><td>${pname(g.p)}</td><td>${g.ilvl ? Math.round(g.ilvl) : ''}</td>
+      <td>${g.missingEnchants.length ? `<span class="bad">${esc(slots(g.missingEnchants))}</span>` : '<span class="good">all</span>'}</td>
+      <td>${g.empty.length ? `<span class="bad">${esc(slots(g.empty))}</span>` : ''}</td>
+      <td>${g.temp.length ? esc(g.temp.join(', ')) : '<span class="bad">none</span>'}</td>
+      <td><div class="gearrow">${items}</div></td></tr>`;
+  }).join('');
+  return `<p class="dim">Gear at the start of the analyzed fights. Checks enchants on head, shoulders, chest, legs, feet, wrists, hands, back and main hand,
+    plus a weapon oil/stone. Items with a missing enchant have a red border. Hover an item for details.</p>
+    <div class="scroll"><table class="zebra"><tr><th>Player</th><th>ilvl</th><th>Missing enchants</th><th>Empty slots</th><th>Weapon oil/stone</th><th>Gear</th></tr>${body}</table></div>`;
+}
+
+function renderTimeline(r) {
+  const fights = r.fights;
+  if (!fights.find(f => f.id === st.tlFight)) {
+    const boss = fights.find(f => f.encounterID > 0 && !isDungeon(f));
+    st.tlFight = (boss || fights[0]).id;
+  }
+  const f = fights.find(x => x.id === st.tlFight);
+  const D = dur(f);
+  const evs = r.timeline.filter(e => e.f.id === f.id);
+  const byP = new Map();
+  for (const e of evs) { if (!byP.has(e.pid)) byP.set(e.pid, []); byP.get(e.pid).push(e); }
+  const pos = t => `${Math.max(0, Math.min(100, t / D * 100)).toFixed(2)}%`;
+  const ticks = [];
+  const step = D > 20 * 60000 ? 300000 : D > 8 * 60000 ? 120000 : 60000;
+  for (let t = 0; t <= D; t += step) ticks.push(`<span class="tick" style="left:${pos(t)}">${fmtTime(t)}</span>`);
+  const rows = r.players.filter(p => byP.has(p.id)).map(p => {
+    const marks = byP.get(p.id).map(e => e.death
+      ? `<span class="mark death" style="left:${pos(e.t)}" title="${esc(`${p.name} died at ${fmtTime(e.t)}`)}">X</span>`
+      : `<span class="mark" style="left:${pos(e.t)}" title="${esc(`${e.info.name} at ${fmtTime(e.t)}`)}">${icon(e.info)}</span>`).join('');
+    return `<div class="tl-row"><div class="tl-name">${pname(p)}</div><div class="tl-track">${marks}</div></div>`;
+  }).join('');
+  const opts = fights.map(x => `<option value="${x.id}" ${x.id === f.id ? 'selected' : ''}>${esc(x.name)}${x.encounterID > 0 ? (x.kill ? ' (kill)' : ' (wipe)') : ''} ${fmtTime(dur(x))}</option>`).join('');
+  return `<div class="row"><select data-tl="1">${opts}</select>
+    <span class="dim">Consumables, ability and item cooldowns from the tracked lists, plus deaths (X). Hover for details.</span></div>
+    <div class="tl"><div class="tl-row"><div class="tl-name"></div><div class="tl-track tl-axis">${ticks.join('')}</div></div>
+    ${rows || '<p class="dim">Nothing tracked was used in this fight.</p>'}</div>`;
 }
 
 function renderDiscover(r) {
@@ -430,8 +572,11 @@ function bindUI() {
   });
   $('#tab-content').addEventListener('change', e => {
     if (e.target.dataset && e.target.dataset.add != null && e.target.value) addTracked(e.target.dataset.add, e.target.value);
+    if (e.target.dataset && e.target.dataset.tl) { st.tlFight = Number(e.target.value); renderTab(); }
   });
   $('#tab-content').addEventListener('click', async e => {
+    const th = e.target.closest && e.target.closest('th[data-sort]');
+    if (th) { st.ovSort = th.dataset.sort; renderTab(); return; }
     if (!e.target.dataset || e.target.dataset.a !== 'refetch-avoid') return;
     e.target.disabled = true;
     try { await fetchAvoid(analyzedFights()); setStatus(''); recompute(); } catch (err) { fail(err); }

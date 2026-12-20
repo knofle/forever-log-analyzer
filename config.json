@@ -2,6 +2,18 @@
   "clientId": "01a295ac-c120-73fb-8bdb-83caef90c385",
   "authHost": "www.warcraftlogs.com",
   "defaultHost": "forever.warcraftlogs.com",
+  "merge": {
+    "Power Word: Fortitude": ["Prayer of Fortitude"],
+    "Arcane Intellect": ["Arcane Brilliance"],
+    "Divine Spirit": ["Prayer of Spirit"],
+    "Shadow Protection": ["Prayer of Shadow Protection"],
+    "Blessing of Kings": ["Greater Blessing of Kings"],
+    "Blessing of Might": ["Greater Blessing of Might"],
+    "Blessing of Wisdom": ["Greater Blessing of Wisdom"],
+    "Blessing of Salvation": ["Greater Blessing of Salvation"],
+    "Blessing of Light": ["Greater Blessing of Light"],
+    "Blessing of Sanctuary": ["Greater Blessing of Sanctuary"]
+  },
   "groups": [
     {
       "name": "Consumables",

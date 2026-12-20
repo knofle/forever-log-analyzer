@@ -92,4 +92,27 @@ td .ic, li .ic { width: 22px; height: 22px; margin-right: 4px; }
 .chip { background: #222227; border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; }
 .first td { font-weight: 600; }
 .notice { background: #2a2214; border: 1px solid #5a4620; color: #f0d48a; padding: 8px 10px; border-radius: 4px; margin-bottom: 10px; }
+th.sortable { cursor: pointer; user-select: none; }
+th.sortable:hover, th.sorted { text-decoration: underline; }
+td.dimcell { opacity: .55; }
+.spell { white-space: nowrap; margin-right: 6px; }
+table.recap { width: auto; margin-top: 4px; font-size: 12px; }
+table.recap td { padding: 2px 6px; background: transparent !important; }
+.gearrow { display: flex; flex-wrap: wrap; gap: 2px; }
+.ic.gear { width: 26px; height: 26px; margin: 0; border: 2px solid #444; }
+.ic.gear.q2 { border-color: #1eff00; }
+.ic.gear.q3 { border-color: #0070dd; }
+.ic.gear.q4 { border-color: #a335ee; }
+.ic.gear.q5 { border-color: #ff8000; }
+.ic.gear.miss { outline: 2px solid var(--bad); outline-offset: 1px; }
+.tl { margin-top: 8px; }
+.tl-row { display: flex; align-items: center; min-height: 26px; border-bottom: 1px solid #222; }
+.tl-name { width: 150px; flex: none; font-weight: 600; font-size: 13px; }
+.tl-track { position: relative; flex: 1; height: 24px; }
+.tl-axis { height: 18px; border-bottom: 1px solid var(--line); }
+.tick { position: absolute; top: 0; transform: translateX(-50%); font-size: 11px; color: var(--dim); }
+.mark { position: absolute; top: 1px; transform: translateX(-50%); }
+.mark .ic { width: 20px; height: 20px; margin: 0; }
+.mark:hover { z-index: 2; }
+.mark.death { color: var(--bad); font-weight: 700; font-size: 16px; line-height: 22px; }
 h3 { color: var(--accent); font-size: 14px; margin: 18px 0 6px; }
