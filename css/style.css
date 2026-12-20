@@ -110,7 +110,10 @@ table.recap td { padding: 2px 6px; background: transparent !important; }
 .tl-name { width: 150px; flex: none; font-weight: 600; font-size: 13px; }
 .tl-track { position: relative; flex: 1; height: 24px; }
 .tl-row.boss { background: #1d1416; }
-.tl-row.boss .tl-name { color: var(--bad); }
+.tl-row.boss .tl-name { color: var(--bad); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 6px; }
+.tl-row.boss { min-height: 22px; }
+.tl-row.boss .tl-track { height: 20px; }
+.tl-row.boss .mark .ic { width: 16px; height: 16px; }
 .tl-row.boss + .tl-row:not(.boss) { border-top: 2px solid var(--line); }
 .tl-axis { height: 18px; border-bottom: 1px solid var(--line); }
 .tick { position: absolute; top: 0; transform: translateX(-50%); font-size: 11px; color: var(--dim); }

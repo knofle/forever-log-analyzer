@@ -451,16 +451,22 @@ function renderTimeline(r) {
       : `<span class="mark" style="left:${pos(e.t)}" title="${esc(`${e.info.name} at ${fmtTime(e.t)}`)}">${icon(e.info)}</span>`).join('');
     return `<div class="tl-row"><div class="tl-name">${pname(p)}</div><div class="tl-track">${marks}</div></div>`;
   }).join('');
-  const byBoss = new Map();
+  // One row per boss ability, so frequent casts don't hide the rare ones.
+  const byAbility = new Map();
   for (const e of r.bossTimeline.filter(x => x.f.id === f.id)) {
-    if (!byBoss.has(e.boss.id)) byBoss.set(e.boss.id, { boss: e.boss, list: [] });
-    byBoss.get(e.boss.id).list.push(e);
+    const k = e.boss.id + '|' + e.info.key;
+    if (!byAbility.has(k)) byAbility.set(k, { boss: e.boss, info: e.info, list: [] });
+    byAbility.get(k).list.push(e);
   }
-  const bossRows = [...byBoss.values()].map(b => {
-    const marks = b.list.map(e =>
-      `<span class="mark" style="left:${pos(e.t)}" title="${esc(`${b.boss.name}: ${e.info.name} at ${fmtTime(e.t)}`)}">${icon(e.info)}</span>`).join('');
-    return `<div class="tl-row boss"><div class="tl-name">${esc(b.boss.name)}</div><div class="tl-track">${marks}</div></div>`;
-  }).join('');
+  const multiBoss = new Set([...byAbility.values()].map(b => b.boss.id)).size > 1;
+  const bossRows = [...byAbility.values()]
+    .sort((a, b) => a.boss.name.localeCompare(b.boss.name) || a.list[0].t - b.list[0].t)
+    .map(b => {
+      const marks = b.list.map(e =>
+        `<span class="mark" style="left:${pos(e.t)}" title="${esc(`${b.boss.name}: ${b.info.name} at ${fmtTime(e.t)}`)}">${icon(b.info)}</span>`).join('');
+      const label = `${multiBoss ? esc(b.boss.name) + ': ' : ''}${esc(b.info.name)} <span class="dim">${b.list.length}</span>`;
+      return `<div class="tl-row boss"><div class="tl-name" title="${esc(b.boss.name)}">${label}</div><div class="tl-track">${marks}</div></div>`;
+    }).join('');
   const opts = fights.map(x => `<option value="${x.id}" ${x.id === f.id ? 'selected' : ''}>${esc(x.name)}${x.encounterID > 0 ? (x.kill ? ' (kill)' : ' (wipe)') : ''} ${fmtTime(dur(x))}</option>`).join('');
   return `<div class="row"><select data-tl="1">${opts}</select>
     <span class="dim">Boss casts on top, then consumables, ability and item cooldowns from the tracked lists, plus deaths (X). Hover for details.</span></div>
