@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forever Log Analyzer</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <h1>Forever Log Analyzer</h1>
+  <div id="auth"></div>
+</header>
+
+<main>
+  <section class="panel hidden" id="settings-panel">
+    <h2>Settings</h2>
+    <label class="field">Warcraft Logs client ID (browser override)
+      <input id="cid" type="text" autocomplete="off" spellcheck="false">
+    </label>
+    <p class="dim">Normally the site owner puts this in config.json. Only fill it in to override it in your own browser.
+      Redirect URL to register with the client: <code id="redir"></code></p>
+    <label class="field">Tracking lists (JSON: groups, debuffs, avoidable)
+      <textarea id="cfg-json" rows="18" spellcheck="false"></textarea>
+    </label>
+    <div class="row">
+      <button id="cfg-save" class="primary">Save</button>
+      <button id="cfg-reset">Reset to site defaults</button>
+      <button id="cfg-download">Download config.json</button>
+      <button id="settings-close">Close</button>
+    </div>
+    <p class="dim">Saved in this browser only. To share changes with everyone, download config.json and commit it to the repo.</p>
+  </section>
+
+  <section class="panel" id="load-panel">
+    <form id="load-form" class="row">
+      <input id="report" type="text" placeholder="Paste a Warcraft Logs report URL" autocomplete="off" spellcheck="false">
+      <button type="submit" class="primary">Load report</button>
+    </form>
+    <div id="status" class="status"></div>
+  </section>
+
+  <section class="panel hidden" id="fight-panel">
+    <div class="report-title" id="report-title"></div>
+    <div class="row">
+      <button data-pick="kills">Boss kills</button>
+      <button data-pick="bosses">All boss pulls</button>
+      <button data-pick="all">Everything</button>
+      <button data-pick="none">Clear</button>
+      <button id="analyze" class="primary">Analyze</button>
+    </div>
+    <div id="fights"></div>
+  </section>
+
+  <section class="panel hidden" id="results">
+    <nav class="tabs" id="tabs">
+      <button data-tab="grid">Consumables &amp; buffs</button>
+      <button data-tab="debuffs">Boss debuffs</button>
+      <button data-tab="deaths">Deaths</button>
+      <button data-tab="avoid">Avoidable damage</button>
+      <button data-tab="kicks">Interrupts &amp; dispels</button>
+      <button data-tab="discover">Discover</button>
+    </nav>
+    <div id="tab-content"></div>
+  </section>
+</main>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

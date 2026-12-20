@@ -1,0 +1,87 @@
+// Warcraft Logs v2 GraphQL API helpers.
+import { getToken } from './auth.js';
+
+export class AuthError extends Error {}
+
+const HOST_RE = /^([a-z0-9-]+\.)*warcraftlogs\.com$/;
+
+export async function gql(host, query, variables) {
+  if (!HOST_RE.test(host)) throw new Error('Refusing to call a non-warcraftlogs.com host: ' + host);
+  const token = getToken();
+  if (!token) throw new AuthError('Not logged in to Warcraft Logs.');
+  const res = await fetch(`https://${host}/api/v2/user`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ query, variables }),
+  });
+  if (res.status === 401) throw new AuthError('Warcraft Logs session expired, please log in again.');
+  if (res.status === 429) throw new Error('Warcraft Logs rate limit hit. Wait a bit and try again.');
+  if (!res.ok) throw new Error(`Warcraft Logs API error (HTTP ${res.status}).`);
+  const j = await res.json();
+  if (j.errors && j.errors.length) throw new Error(j.errors.map(e => e.message).join('; '));
+  return j.data;
+}
+
+export function parseReportInput(input, defaultHost) {
+  const s = (input || '').trim();
+  const m = s.match(/(?:https?:\/\/)?([a-z0-9.-]*warcraftlogs\.com)\/reports\/([A-Za-z0-9]+)/i);
+  if (m) return { host: m[1].toLowerCase(), code: m[2] };
+  if (/^[A-Za-z0-9]{10,}$/.test(s)) return { host: defaultHost, code: s };
+  return null;
+}
+
+const REPORT_Q = `query($code:String!){reportData{report(code:$code){
+  title startTime endTime zone{name}
+  fights{id name encounterID kill startTime endTime difficulty friendlyPlayers enemyNPCs{id gameID}}
+  masterData{actors{id name type subType petOwner gameID} abilities{gameID name icon type}}
+}}}`;
+
+export async function fetchReport(host, code) {
+  const d = await gql(host, REPORT_Q, { code });
+  return (d && d.reportData && d.reportData.report) || null;
+}
+
+const EVENTS_Q = `query($code:String!,$fights:[Int],$start:Float,$end:Float,$dt:EventDataType,$ht:HostilityType,$filter:String){
+  reportData{report(code:$code){
+    events(fightIDs:$fights,startTime:$start,endTime:$end,dataType:$dt,hostilityType:$ht,filterExpression:$filter,limit:10000){data nextPageTimestamp}
+  }}}`;
+
+export async function fetchEvents(host, code, fights, dataType, hostilityType, filter, onProgress) {
+  const ids = fights.map(f => f.id);
+  let start = Math.min(...fights.map(f => f.startTime));
+  const end = Math.max(...fights.map(f => f.endTime));
+  const out = [];
+  for (let guard = 0; guard < 1000; guard++) {
+    const d = await gql(host, EVENTS_Q, {
+      code, fights: ids, start, end, dt: dataType, ht: hostilityType, filter: filter || null,
+    });
+    const ev = d && d.reportData && d.reportData.report && d.reportData.report.events;
+    if (!ev) break;
+    for (const e of ev.data || []) out.push(e);
+    if (onProgress) onProgress(out.length);
+    if (ev.nextPageTimestamp == null || ev.nextPageTimestamp <= start) break;
+    start = ev.nextPageTimestamp;
+  }
+  return out;
+}
+
+const DMG_TABLE_Q = `query($code:String!,$fights:[Int],$start:Float,$end:Float){reportData{report(code:$code){
+  table(fightIDs:$fights,startTime:$start,endTime:$end,dataType:DamageTaken,hostilityType:Friendlies,viewBy:Ability)
+}}}`;
+
+// Damage taken by the raid, grouped by ability. Used by the Discover tab to pick avoidable abilities.
+export async function fetchDamageTakenByAbility(host, code, fights) {
+  const d = await gql(host, DMG_TABLE_Q, {
+    code,
+    fights: fights.map(f => f.id),
+    start: Math.min(...fights.map(f => f.startTime)),
+    end: Math.max(...fights.map(f => f.endTime)),
+  });
+  let t = d && d.reportData && d.reportData.report && d.reportData.report.table;
+  if (typeof t === 'string') t = JSON.parse(t);
+  const entries = (t && t.data && t.data.entries) || (t && t.entries) || [];
+  return entries
+    .map(e => ({ name: e.name, id: e.guid, icon: e.abilityIcon, total: e.total || 0 }))
+    .filter(e => e.name)
+    .sort((a, b) => b.total - a.total);
+}

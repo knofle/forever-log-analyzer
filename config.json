@@ -1,0 +1,86 @@
+{
+  "clientId": "01a295ac-c120-73fb-8bdb-83caef90c385",
+  "authHost": "www.warcraftlogs.com",
+  "defaultHost": "forever.warcraftlogs.com",
+  "groups": [
+    {
+      "name": "Consumables",
+      "source": "casts",
+      "match": [
+        "Restore Mana", "Healing Potion", "Major Mana Potion", "Major Healing Potion",
+        "Dark Rune", "Demonic Rune", "Healthstone", "Major Healthstone",
+        "Free Action", "Invulnerability", "Restoration", "Mighty Rage", "Great Rage",
+        "Fire Protection", "Nature Protection", "Shadow Protection", "Frost Protection", "Arcane Protection",
+        "Thistle Tea", "Goblin Sapper Charge", "Dense Dynamite", "Thorium Grenade", "Iron Grenade",
+        "Oil of Immolation", "Purification", "Nordanaar Herbal Tea"
+      ]
+    },
+    {
+      "name": "Ability cooldowns",
+      "source": "casts",
+      "match": [
+        "Innervate", "Power Infusion", "Recklessness", "Death Wish", "Shield Wall", "Last Stand",
+        "Challenging Shout", "Challenging Roar", "Rapid Fire", "Bestial Wrath", "Adrenaline Rush",
+        "Blade Flurry", "Arcane Power", "Combustion", "Presence of Mind", "Evocation", "Ice Block",
+        "Divine Favor", "Lay on Hands", "Divine Intervention", "Blessing of Protection",
+        "Nature's Swiftness", "Mana Tide Totem", "Rebirth", "Inner Focus", "Fear Ward",
+        "Feign Death", "Vanish", "Evasion", "Barkskin", "Tranquility"
+      ]
+    },
+    {
+      "name": "Item cooldowns",
+      "source": "casts",
+      "match": [
+        "Kiss of the Spider", "Earthstrike", "Jom Gabbar", "Badge of the Swarmguard", "Slayer's Crest",
+        "Ephemeral Power", "Mind Quickening", "Unstable Power", "Restless Strength",
+        "Essence of Sapphiron", "Diamond Flask", "Arcanite Dragonling", "Goblin Rocket Helmet"
+      ]
+    },
+    {
+      "name": "Elixirs",
+      "source": "buffs",
+      "match": [
+        "Flask of the Titans", "Supreme Power", "Distilled Wisdom", "Chromatic Resistance",
+        "Elixir of the Mongoose", "Elixir of the Giants", "Greater Arcane Elixir", "Arcane Elixir",
+        "Shadow Power", "Greater Firepower", "Greater Agility", "Health II", "Greater Armor",
+        "Spirit of Zanza", "Swiftness of Zanza", "Sheen of Zanza", "Mana Regeneration",
+        "Juju Power", "Juju Might", "Winterfall Firewater", "Greater Intellect",
+        "Well Fed", "Increased Stamina", "Increased Intellect", "Increased Agility"
+      ]
+    },
+    {
+      "name": "World buffs",
+      "source": "buffs",
+      "match": [
+        "Rallying Cry of the Dragonslayer", "Spirit of Zandalar", "Songflower Serenade",
+        "Warchief's Blessing", "Fengus' Ferocity", "Mol'dar's Moxie", "Slip'kik's Savvy",
+        "Sayge's Dark Fortune of Damage", "Sayge's Dark Fortune of Agility",
+        "Sayge's Dark Fortune of Intelligence", "Sayge's Dark Fortune of Stamina",
+        "Traces of Silithyst", "Boon of Blackfathom"
+      ]
+    },
+    {
+      "name": "Buffs",
+      "source": "buffs",
+      "match": [
+        "Power Word: Fortitude", "Prayer of Fortitude", "Arcane Intellect", "Arcane Brilliance",
+        "Mark of the Wild", "Gift of the Wild", "Divine Spirit", "Prayer of Spirit",
+        "Shadow Protection", "Prayer of Shadow Protection",
+        "Blessing of Kings", "Greater Blessing of Kings", "Blessing of Might", "Greater Blessing of Might",
+        "Blessing of Wisdom", "Greater Blessing of Wisdom", "Blessing of Salvation", "Greater Blessing of Salvation",
+        "Blessing of Light", "Greater Blessing of Light",
+        "Battle Shout", "Trueshot Aura", "Leader of the Pack", "Moonkin Aura",
+        "Windfury Totem", "Strength of Earth", "Grace of Air", "Mana Spring"
+      ]
+    }
+  ],
+  "debuffs": [
+    "Sunder Armor", "Expose Armor", "Faerie Fire", "Faerie Fire (Feral)",
+    "Curse of Recklessness", "Curse of the Elements", "Curse of Shadow", "Curse of Tongues",
+    "Demoralizing Shout", "Demoralizing Roar", "Thunder Clap",
+    "Fire Vulnerability", "Winter's Chill", "Shadow Vulnerability", "Shadow Weaving",
+    "Judgement of Wisdom", "Judgement of Light", "Judgement of the Crusader",
+    "Hunter's Mark", "Stormstrike", "Spell Vulnerability", "Armor Shatter", "Insect Swarm"
+  ],
+  "avoidable": []
+}
