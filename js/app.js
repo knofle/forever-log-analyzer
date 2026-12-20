@@ -424,7 +424,7 @@ function renderGear(r) {
       <td>${g.temp.length ? esc(g.temp.join(', ')) : '<span class="bad">none</span>'}</td>
       <td><div class="gearrow">${items}</div></td></tr>`;
   }).join('');
-  return `<p class="dim">Gear at the start of the analyzed fights. Checks enchants on head, shoulders, chest, legs, feet, wrists, hands, back and main hand,
+  return `<p class="dim">Gear at the start of the analyzed fights. Checks enchants on chest, legs, feet, wrists, hands, back and main hand,
     plus a weapon oil/stone. Items with a missing enchant have a red border. Hover an item for details.</p>
     <div class="scroll"><table class="zebra"><tr><th>Player</th><th>ilvl</th><th>Missing enchants</th><th>Empty slots</th><th>Weapon oil/stone</th><th>Gear</th></tr>${body}</table></div>`;
 }

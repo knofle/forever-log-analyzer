@@ -7,7 +7,7 @@ const CLASS_ORDER = ['Warrior', 'Paladin', 'Hunter', 'Rogue', 'Priest', 'Shaman'
 
 export const SLOT_NAMES = ['Head', 'Neck', 'Shoulder', 'Shirt', 'Chest', 'Waist', 'Legs', 'Feet', 'Wrist', 'Hands',
   'Ring 1', 'Ring 2', 'Trinket 1', 'Trinket 2', 'Back', 'Main hand', 'Off hand', 'Ranged/Relic', 'Tabard'];
-const ENCHANT_SLOTS = [0, 2, 4, 6, 7, 8, 9, 14, 15];
+const ENCHANT_SLOTS = [4, 6, 7, 8, 9, 14, 15];
 const REQUIRED_SLOTS = [0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
 const MANA_CONSUMABLES = ['restore mana', 'dark rune', 'demonic rune', 'major mana potion', 'superior mana potion'];
 
