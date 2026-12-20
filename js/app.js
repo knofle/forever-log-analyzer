@@ -470,7 +470,8 @@ function renderTimeline(r) {
   const opts = fights.map(x => `<option value="${x.id}" ${x.id === f.id ? 'selected' : ''}>${esc(x.name)}${x.encounterID > 0 ? (x.kill ? ' (kill)' : ' (wipe)') : ''} ${fmtTime(dur(x))}</option>`).join('');
   return `<div class="row"><select data-tl="1">${opts}</select>
     <span class="dim">Boss casts on top, then consumables, ability and item cooldowns from the tracked lists, plus deaths (X). Hover for details.</span></div>
-    <div class="tl"><div class="tl-row"><div class="tl-name"></div><div class="tl-track tl-axis">${ticks.join('')}</div></div>
+    <div class="tl" data-dur="${D}"><div class="tl-cursor hidden"><span></span></div>
+    <div class="tl-row"><div class="tl-name"></div><div class="tl-track tl-axis">${ticks.join('')}</div></div>
     ${bossRows}${rows || '<p class="dim">Nothing tracked was used in this fight.</p>'}</div>`;
 }
 
@@ -590,6 +591,27 @@ function bindUI() {
   $('#tab-content').addEventListener('change', e => {
     if (e.target.dataset && e.target.dataset.add != null && e.target.value) addTracked(e.target.dataset.add, e.target.value);
     if (e.target.dataset && e.target.dataset.tl) { st.tlFight = Number(e.target.value); renderTab(); }
+  });
+  // Timeline: vertical line that follows the mouse and shows the time under it.
+  $('#tab-content').addEventListener('mousemove', e => {
+    const tl = e.target.closest && e.target.closest('.tl');
+    if (!tl) {
+      const c = document.querySelector('#tab-content .tl-cursor');
+      if (c) c.classList.add('hidden');
+      return;
+    }
+    const cur = tl.querySelector('.tl-cursor');
+    const track = tl.querySelector('.tl-track');
+    const tr = track.getBoundingClientRect();
+    const x = e.clientX - tr.left;
+    if (x < 0 || x > tr.width) { cur.classList.add('hidden'); return; }
+    cur.classList.remove('hidden');
+    cur.style.left = `${tr.left - tl.getBoundingClientRect().left + x}px`;
+    cur.firstChild.textContent = fmtTime(x / tr.width * Number(tl.dataset.dur));
+  });
+  $('#tab-content').addEventListener('mouseleave', () => {
+    const cur = document.querySelector('#tab-content .tl-cursor');
+    if (cur) cur.classList.add('hidden');
   });
   $('#tab-content').addEventListener('click', async e => {
     const th = e.target.closest && e.target.closest('th[data-sort]');
