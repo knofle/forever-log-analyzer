@@ -412,8 +412,8 @@ export function analyze(meta, fights, ev, cfg, extra) {
     const empty = REQUIRED_SLOTS.filter(s => !has(s));
     const mh = bySlot.get(15);
     const oh = bySlot.get(16);
-    const temp = [mh, oh].filter(g => g && g.id && g.temporaryEnchant)
-      .map(g => g.temporaryEnchantName || `Enchant ${g.temporaryEnchant}`);
+    const temp = [...new Set([mh, oh].filter(g => g && g.id && g.temporaryEnchant)
+      .map(g => g.temporaryEnchantName || `Enchant ${g.temporaryEnchant}`))];
     const real = items.filter(g => g.id && g.slot !== 3 && g.slot !== 18);
     const ilvl = real.length ? real.reduce((a, g) => a + (g.itemLevel || 0), 0) / real.length : null;
     return { p, items, missingEnchants, empty, temp, hasGear: items.length > 0, ilvl };
