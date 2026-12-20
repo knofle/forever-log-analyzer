@@ -31,6 +31,7 @@
     {
       "name": "Item cooldowns",
       "source": "casts",
+      "compact": true,
       "match": [
         "Kiss of the Spider", "Earthstrike", "Jom Gabbar", "Badge of the Swarmguard", "Slayer's Crest",
         "Ephemeral Power", "Mind Quickening", "Unstable Power", "Restless Strength",
