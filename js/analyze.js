@@ -265,7 +265,7 @@ export function analyze(meta, fights, ev, cfg) {
       .filter(x => x.idx >= 0)
       .sort((a, b) => a.idx - b.idx || a.s.info.name.localeCompare(b.s.info.name))
       .map(x => x.s.info);
-    return { name: g.name, source, cols };
+    return { name: g.name, source, cols, compact: !!g.compact };
   }).filter(g => g.cols.length);
 
   return {

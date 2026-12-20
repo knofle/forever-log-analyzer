@@ -18,6 +18,7 @@
     {
       "name": "Ability cooldowns",
       "source": "casts",
+      "compact": true,
       "match": [
         "Innervate", "Power Infusion", "Recklessness", "Death Wish", "Shield Wall", "Last Stand",
         "Challenging Shout", "Challenging Roar", "Rapid Fire", "Bestial Wrath", "Adrenaline Rush",

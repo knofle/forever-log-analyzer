@@ -229,7 +229,8 @@ function renderGrid(r) {
       const b = m && m.get(c.key);
       if (b) { n = b.fights.size; title += `: up in ${n} of ${pf.n} fights, ${pct(b.up / pf.t)} uptime`; }
     }
-    if (!n) return '<div class="slot empty"></div>';
+    // Compact groups pack each player's used icons to the left instead of one column per ability.
+    if (!n) return g.compact ? '' : '<div class="slot empty"></div>';
     return `<div class="slot" title="${esc(title)}">${icon(c)}<span>${n}</span></div>`;
   };
   const rows = r.players.map(p => {
