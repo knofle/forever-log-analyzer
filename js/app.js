@@ -270,10 +270,10 @@ function renderDebuffs(r) {
   const d = r.debuffs;
   const fightHead = f => `<th title="${esc(f.name)}">${esc(short(f.name))}${
     isDungeon(f) ? ' <span class="dim">(dungeon)</span>' : f.kill ? '' : ' <span class="dim">(wipe)</span>'}</th>`;
-  const hdr = `<tr><th>Debuff</th><th>Raid bosses</th>${r.bossFights.map(fightHead).join('')}<th>Applied / refreshed by</th></tr>`;
+  const hdr = `<tr><th>Debuff</th><th>Raid bosses</th>${r.bossFights.map(fightHead).join('')}<th>Who put it up</th></tr>`;
   const row = x => `<tr><td class="aname">${icon(x.info)}${esc(x.info.name)}</td><td>${x.overall == null ? '<span class="dim">-</span>' : pctCell(x.overall)}</td>${
     r.bossFights.map(f => `<td class="${isDungeon(f) ? 'dimcell' : ''}">${pctCell((x.perFight.get(f.id) || 0) / dur(f))}</td>`).join('')
-  }<td class="appl">${x.appliers.slice(0, 6).map(a => `${pname(a.p)} <span class="dim">${a.n}</span>`).join(', ')}</td></tr>`;
+  }<td class="appl" title="${x.fromCasts ? 'Casts at the boss' : 'Debuff applications, stacks and refreshes'}">${x.appliers.slice(0, 6).map(a => `${pname(a.p)} <span class="dim">${a.n}</span>`).join(', ')}${x.fromCasts ? '' : ' <span class="dim">*</span>'}</td></tr>`;
   const timingRow = x => `<tr><td class="aname">${icon(x.info)}${esc(x.info.name)}</td>${r.bossFights.map(f => {
     const t = x.timing.get(f.id);
     if (!t || t.first == null) return '<td><span class="bad">never</span></td>';
@@ -282,7 +282,8 @@ function renderDebuffs(r) {
     return `<td>${first}${stacks}</td>`;
   }).join('')}</tr>`;
   let html = `<p class="dim">Uptime on the boss, as a share of each fight. "Raid bosses" averages raid boss fights only;
-    whole-dungeon runs are shown but left out of it. Applier counts include refreshes.</p>`;
+    whole-dungeon runs are shown but left out of it. "Who put it up" counts casts at the boss; rows marked * come from
+    another spell (e.g. Winter's Chill from Frostbolt), so they count debuff applications, stacks and refreshes instead.</p>`;
   html += d.tracked.length
     ? `<div class="scroll"><table class="zebra">${hdr}${d.tracked.map(row).join('')}</table></div>`
     : '<p class="dim">None of the tracked debuffs were seen on bosses.</p>';

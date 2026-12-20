@@ -237,7 +237,7 @@ export function analyze(meta, fights, ev, cfg, extra) {
       }
     } else {
       if (s.src.size === 0 && !s.touched) { s.src.add(e.sourceID); s.since = f.startTime; tm.first = 0; }
-      if (e.type === 'refreshdebuff' && isP) bump(dApply, i.key, src, 1);
+      if ((e.type === 'refreshdebuff' || e.type === 'applydebuffstack') && isP) bump(dApply, i.key, src, 1);
       if (e.type === 'applydebuffstack' && e.stack > tm.maxStack) { tm.maxStack = e.stack; tm.maxAt = rel; }
     }
     s.touched = true;
@@ -251,17 +251,28 @@ export function analyze(meta, fights, ev, cfg, extra) {
     // Several boss targets (council fights): keep the best-covered one.
     d.perFight.set(s.f.id, Math.max(d.perFight.get(s.f.id) || 0, Math.min(s.up, dur(s.f))));
   }
+  // Casts aimed at a boss. Shared debuffs like Sunder Armor are owned by one player in the log,
+  // so other players' Sunders only show up as casts.
+  const bossCasts = new Map();
+  for (const e of ev.casts || []) {
+    if (e.type !== 'cast') continue;
+    const f = fightById.get(e.fight);
+    if (!f || !bossByFight.get(f.id).has(e.targetID)) continue;
+    const p = owner(e.sourceID);
+    if (playerIds.has(p)) bump(bossCasts, info(e.abilityGameID).key, p, 1);
+  }
   const raidBossTime = raidBossFights.reduce((a, f) => a + dur(f), 0);
   const debuffMatch = makeMatcher(cfg.debuffs);
   const debuffRows = [...dUp.values()].map(d => {
     let total = 0;
     for (const f of raidBossFights) total += d.perFight.get(f.id) || 0;
-    const ap = dApply.get(d.info.key) || new Map();
+    const fromCasts = bossCasts.has(d.info.key);
+    const ap = (fromCasts ? bossCasts : dApply).get(d.info.key) || new Map();
     const appliers = [...ap.entries()].map(([pid, n]) => ({ p: actors.get(pid), n }))
       .filter(a => a.p).sort((a, b) => b.n - a.n);
     return {
       info: d.info, perFight: d.perFight, timing: timing.get(d.info.key) || new Map(),
-      overall: raidBossTime ? total / raidBossTime : null, appliers, idx: debuffMatch(d.info),
+      overall: raidBossTime ? total / raidBossTime : null, appliers, fromCasts, idx: debuffMatch(d.info),
     };
   });
   const byOverall = (a, b) => (b.overall || 0) - (a.overall || 0);
