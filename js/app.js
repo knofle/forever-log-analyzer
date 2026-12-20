@@ -1,5 +1,5 @@
 import * as auth from './auth.js';
-import { AuthError, parseReportInput, fetchReport, fetchEvents, fetchDamageTakenByAbility } from './wcl.js';
+import { AuthError, checkToken, parseReportInput, fetchReport, fetchEvents, fetchDamageTakenByAbility } from './wcl.js';
 import { analyze, makeMatcher, dur } from './analyze.js';
 
 const ICON_BASE = 'https://assets.rpglogs.com/img/warcraft/abilities/';
@@ -37,10 +37,15 @@ function setStatus(msg, kind) {
   el.textContent = msg || '';
   el.className = 'status' + (kind ? ' ' + kind : '');
 }
-function fail(e) {
+async function fail(e) {
   console.error(e);
-  if (e instanceof AuthError) { auth.logout(); renderAuth(); }
   setStatus(e.message || String(e), 'err');
+  if (e instanceof AuthError && e.host) {
+    // Keep the token, and report where it does and does not work.
+    const hosts = [...new Set([st.base.authHost, e.host])];
+    const res = await Promise.all(hosts.map(h => checkToken(h)));
+    setStatus(`${e.message} Token check: ${hosts.map((h, i) => `${h} = ${res[i]}`).join(', ')}`, 'err');
+  }
 }
 const icon = i => (i && i.icon)
   ? `<img class="ic" src="${ICON_BASE}${esc(i.icon)}" alt="" loading="lazy">`

@@ -14,12 +14,38 @@ export async function gql(host, query, variables) {
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({ query, variables }),
   });
-  if (res.status === 401) throw new AuthError('Warcraft Logs session expired, please log in again.');
+  if (res.status === 401) {
+    let body = '';
+    try { body = (await res.text()).slice(0, 200); } catch (e) { /* ignore */ }
+    const err = new AuthError(`Warcraft Logs refused the login token at ${host} (HTTP 401). ${body}`);
+    err.host = host;
+    throw err;
+  }
   if (res.status === 429) throw new Error('Warcraft Logs rate limit hit. Wait a bit and try again.');
   if (!res.ok) throw new Error(`Warcraft Logs API error (HTTP ${res.status}).`);
   const j = await res.json();
   if (j.errors && j.errors.length) throw new Error(j.errors.map(e => e.message).join('; '));
   return j.data;
+}
+
+// Diagnostic: does the current token work on this host at all?
+export async function checkToken(host) {
+  const token = getToken();
+  if (!token) return 'no token';
+  try {
+    const res = await fetch(`https://${host}/api/v2/user`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ query: '{userData{currentUser{id name}}}' }),
+    });
+    if (!res.ok) return `HTTP ${res.status}`;
+    const j = await res.json();
+    if (j.errors && j.errors.length) return 'error: ' + j.errors[0].message;
+    const u = j.data && j.data.userData && j.data.userData.currentUser;
+    return u ? 'ok' : 'ok (no user)';
+  } catch (e) {
+    return 'failed: ' + e.message;
+  }
 }
 
 export function parseReportInput(input, defaultHost) {
